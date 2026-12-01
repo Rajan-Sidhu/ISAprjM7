@@ -37,14 +37,14 @@ async function submit(path, form) {
 
 loginForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  submit("/api/auth/login", loginForm);
+  submit("/api/v1/auth/login", loginForm);
 });
 
 registerForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  submit("/api/auth/register", registerForm);
+  submit("/api/v1/auth/register", registerForm);
 });
 
-api("/api/auth/me")
+api("/api/v1/users/me")
   .then((result) => go(result.user))
   .catch(() => {});

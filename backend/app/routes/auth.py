@@ -14,6 +14,7 @@ from ..auth_utils import (
 )
 from ..database import db
 from ..models import ApiUsage, MotionPlan, User
+from ..usage import allowance_payload
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -21,11 +22,7 @@ _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def user_payload(user):
-    usage_count = (
-        db.session.query(func.count(ApiUsage.id))
-        .filter(ApiUsage.user_id == user.id)
-        .scalar()
-    )
+    allowance = allowance_payload(user.id)
     plan_count = (
         db.session.query(func.count(MotionPlan.id))
         .filter(MotionPlan.user_id == user.id)
@@ -33,10 +30,13 @@ def user_payload(user):
     )
     return {
         "id": user.id,
+        "name": user.email.split("@")[0],
         "email": user.email,
         "role": user.role,
         "created_at": user.created_at.isoformat(),
-        "usage_count": usage_count or 0,
+        "usage_count": allowance["usage_count"],
+        "free_limit": allowance["free_limit"],
+        "free_allowance_exceeded": allowance["free_allowance_exceeded"],
         "plan_count": plan_count or 0,
     }
 

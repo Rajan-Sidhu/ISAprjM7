@@ -46,7 +46,7 @@ def client(monkeypatch):
 
 def login(client, email, password):
     return client.post(
-        "/api/auth/login",
+        "/api/v1/auth/login",
         json={"email": email, "password": password},
     )
 
@@ -68,14 +68,14 @@ def test_demo_login_and_hashed_password(client):
 
 def test_register_login_and_reject_bad_password(client):
     created = client.post(
-        "/api/auth/register",
+        "/api/v1/auth/register",
         json={"email": "new@student.com", "password": "secret", "role": "admin"},
     )
     assert created.status_code == 201
     assert created.get_json()["user"]["role"] == "user"
 
     duplicate = client.post(
-        "/api/auth/register",
+        "/api/v1/auth/register",
         json={"email": "new@student.com", "password": "secret"},
     )
     assert duplicate.status_code == 409
@@ -83,8 +83,8 @@ def test_register_login_and_reject_bad_password(client):
     bad = login(client, "new@student.com", "wrong")
     assert bad.status_code == 401
 
-    client.post("/api/auth/logout")
-    me = client.get("/api/auth/me")
+    client.post("/api/v1/auth/logout")
+    me = client.get("/api/v1/auth/me")
     assert me.status_code == 401
 
     again = login(client, "new@student.com", "secret")
@@ -94,18 +94,18 @@ def test_register_login_and_reject_bad_password(client):
 
 def test_user_cannot_open_admin_and_admin_can(client):
     login(client, "john@john.com", "123")
-    forbidden = client.get("/api/admin/users")
+    forbidden = client.get("/api/v1/admin/users")
     assert forbidden.status_code == 403
 
-    client.post("/api/auth/logout")
+    client.post("/api/v1/auth/logout")
     login(client, "admin@admin.com", "111")
-    allowed = client.get("/api/admin/users")
+    allowed = client.get("/api/v1/admin/users")
     assert allowed.status_code == 200
     emails = {row["email"] for row in allowed.get_json()["users"]}
     assert "john@john.com" in emails
     assert "admin@admin.com" in emails
 
-    stats = client.get("/api/admin/stats")
+    stats = client.get("/api/v1/admin/stats")
     assert stats.status_code == 200
     assert stats.get_json()["totals"]["users"] >= 2
 
@@ -113,7 +113,7 @@ def test_user_cannot_open_admin_and_admin_can(client):
 def test_ai_plan_is_saved_and_isolated(client):
     login(client, "john@john.com", "123")
     created = client.post(
-        "/api/plans",
+        "/api/v1/plans",
         json={"prompt": "wave hello, then pick up the block"},
     )
     assert created.status_code == 201
@@ -122,45 +122,45 @@ def test_ai_plan_is_saved_and_isolated(client):
     assert plan["model_name"] == "google/videoprism-lvt-base-f16r288"
     assert any(frame["label"] == "Raise the arm" for frame in plan["frames"])
 
-    listed = client.get("/api/plans")
+    listed = client.get("/api/v1/plans")
     assert listed.status_code == 200
     assert len(listed.get_json()["plans"]) == 1
 
-    client.post("/api/auth/logout")
+    client.post("/api/v1/auth/logout")
     login(client, "admin@admin.com", "111")
-    hidden = client.get("/api/plans")
+    hidden = client.get("/api/v1/plans")
     assert hidden.get_json()["plans"] == []
 
-    missing = client.delete(f"/api/plans/{plan['id']}")
+    missing = client.delete(f"/api/v1/plans/{plan['id']}")
     # Admin may delete. A second user who is not admin is covered below.
     assert missing.status_code == 200
 
 
 def test_other_user_cannot_delete_a_plan(client):
     login(client, "john@john.com", "123")
-    created = client.post("/api/plans", json={"prompt": "bow please"})
+    created = client.post("/api/v1/plans", json={"prompt": "bow please"})
     plan_id = created.get_json()["plan"]["id"]
-    client.post("/api/auth/logout")
+    client.post("/api/v1/auth/logout")
 
     client.post(
-        "/api/auth/register",
+        "/api/v1/auth/register",
         json={"email": "other@student.com", "password": "secret"},
     )
-    denied = client.delete(f"/api/plans/{plan_id}")
+    denied = client.delete(f"/api/v1/plans/{plan_id}")
     assert denied.status_code == 404
 
 
 def test_usage_is_recorded_for_the_signed_in_user(client):
     login(client, "john@john.com", "123")
-    client.get("/api/auth/me")
-    me = client.get("/api/auth/me")
+    client.get("/api/v1/auth/me")
+    me = client.get("/api/v1/auth/me")
     recent = me.get_json()["user"]["recent_usage"]
     assert recent
-    assert all(row["endpoint"].startswith("/api/") for row in recent)
+    assert all(row["endpoint"].startswith("/api/v1/") for row in recent)
 
 
 def test_mimic_requires_login(client):
-    response = client.post("/api/plans/mimic", json={"frames": ["x"] * 8})
+    response = client.post("/api/v1/plans/mimic", json={"frames": ["x"] * 8})
     assert response.status_code == 401
 
 
@@ -189,6 +189,72 @@ def test_mimic_ranks_a_punch_vector():
     )
     assert plan["matches"][0]["primitive_id"] == "punch"
     assert any(frame["label"] == "Punch forward" for frame in plan["frames"])
+
+
+def test_rock_paper_scissors_first_to_two(client, monkeypatch):
+    signs = iter(["rock", "scissors", "rock", "rock", "paper", "rock", "paper", "rock"])
+
+    def fake_sign(clip, video_embedder=None, text_embedder=None):
+        sign = next(signs)
+        return {"id": sign, "title": sign.title(), "score": 0.8, "alternatives": []}
+
+    monkeypatch.setattr("app.routes.games.classify_sign", fake_sign)
+    monkeypatch.setattr("app.routes.games.decode_clip", lambda frames: frames)
+
+    app = client.application
+    one = app.test_client()
+    two = app.test_client()
+    assert one.post("/api/v1/auth/login", json={"email": "john@john.com", "password": "123"}).status_code == 200
+    assert two.post(
+        "/api/v1/auth/register",
+        json={"email": "rps@student.com", "password": "secret"},
+    ).status_code == 201
+
+    waiting = one.post("/api/v1/games/join")
+    assert waiting.status_code == 201
+    assert waiting.get_json()["game"]["status"] == "waiting"
+
+    joined = two.post("/api/v1/games/join")
+    assert joined.status_code == 200
+    game_id = joined.get_json()["game"]["id"]
+    assert joined.get_json()["game"]["round"]["number"] == 1
+
+    def throw(player):
+        return player.post(f"/api/v1/games/{game_id}/throw", json={"frames": ["a", "b", "c", "d"]})
+
+    first = throw(one)
+    assert first.get_json()["game"]["round"]["you_submitted"] is True
+    second = throw(two)
+    from app.models import MotorSwing
+
+    with app.app_context():
+        swing = MotorSwing.query.one()
+        assert swing.direction == "nudge-right"
+        assert swing.taken is False
+    assert second.get_json()["game"]["your_wins"] == 0
+    assert second.get_json()["game"]["opponent_wins"] == 1
+    assert second.get_json()["game"]["last_result"]["result"] == "opponent"
+
+    throw(one)
+    tied = throw(two)
+    assert tied.get_json()["game"]["last_result"]["result"] == "tie"
+    assert tied.get_json()["game"]["status"] == "playing"
+    assert tied.get_json()["game"]["your_wins"] == 0
+    assert tied.get_json()["game"]["opponent_wins"] == 0
+
+    throw(one)
+    nudged = throw(two)
+    assert nudged.get_json()["game"]["status"] == "playing"
+    assert nudged.get_json()["game"]["last_result"]["swing"] == "nudge-right"
+
+    throw(one)
+    finished = throw(two)
+    body = finished.get_json()["game"]
+    assert body["status"] == "finished"
+    assert body["your_wins"] == 0
+    assert body["opponent_wins"] == 2
+    assert body["you_won"] is False
+    assert body["last_result"]["swing"] == "knock-right"
 
 
 def test_split_clauses():

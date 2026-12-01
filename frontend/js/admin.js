@@ -26,14 +26,14 @@ function fill(table, rows, cells) {
 }
 
 document.querySelector("#logout").addEventListener("click", async () => {
-  await api("/api/auth/logout", { method: "POST" });
+  await api("/api/v1/auth/logout", { method: "POST" });
   window.location.href = "index.html";
 });
 
 async function boot() {
   let me;
   try {
-    me = await api("/api/auth/me");
+    me = await api("/api/v1/users/me");
   } catch {
     window.location.href = "index.html";
     return;
@@ -41,8 +41,8 @@ async function boot() {
   who.textContent = me.user.email;
   try {
     const [users, stats] = await Promise.all([
-      api("/api/admin/users"),
-      api("/api/admin/stats"),
+      api("/api/v1/admin/users"),
+      api("/api/v1/admin/stats"),
     ]);
     dashboard.hidden = false;
     document.querySelector("#total-users").textContent = stats.totals.users;
@@ -52,17 +52,14 @@ async function boot() {
     userRows.innerHTML = "";
     for (const user of users.users) {
       const tr = document.createElement("tr");
+      const name = document.createElement("td");
+      name.textContent = user.name || user.email.split("@")[0];
       const email = document.createElement("td");
       email.textContent = user.email;
-      const role = document.createElement("td");
-      role.className = user.role === "admin" ? "role-admin" : "role-user";
-      role.textContent = user.role;
       for (const cell of [
+        name,
         email,
-        role,
-        textCell(user.plan_count),
         textCell(user.request_count),
-        textCell(when(user.created_at)),
       ]) {
         tr.appendChild(cell);
       }
@@ -75,7 +72,7 @@ async function boot() {
     ]);
     fill(document.querySelector("#recent-rows"), stats.recent, (row) => [
       when(row.created_at),
-      row.email || "anonymous",
+      row.email || messages.anonymous,
       `${row.method} ${row.endpoint}`,
       String(row.status_code),
     ]);

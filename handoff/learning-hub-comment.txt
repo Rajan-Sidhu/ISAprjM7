@@ -1,17 +1,23 @@
-Project title and description: Motion Fighter is an AI motion planner for a four-servo desktop robot. A person describes a movement in ordinary language, or records about one second on a webcam. The API embeds that input with a locally hosted copy of VideoPrism and matches it to motions for the base, shoulder, elbow, and gripper. The client plays the resulting servo plan. Accounts, saved plans, and API usage are stored in separate database tables. Passwords are stored as bcrypt hashes. Login is our own email and password check.
+Client login and registration: https://rajansidhu-comp4537.duckdns.org:8443/motionfighter/
+User: john@john.com / 123
 
-AI model: https://huggingface.co/google/videoprism-lvt-base-f16r288
-Weight file on this computer: backend/models/videoprism-lvt-base-f16r288/flax_lvt_base_f16r288_repeated.npz
+Administrator login: https://rajansidhu-comp4537.duckdns.org:8443/motionfighter/admin.html
+Administrator: admin@admin.com / 111
 
-Client URL: http://localhost:5173
-Test account: john@john.com / 123
+AI demonstration: https://rajansidhu-comp4537.duckdns.org:8443/motionfighter/user.html
+Sign in, type a move, or play rock-paper-scissors. The camera records itself when the ring starts. VideoPrism reads the hand sign.
 
-Administrator access: http://localhost:5173/admin.html
-Test account: admin@admin.com / 111
+API documentation: https://rajansidhu-comp4537.duckdns.org/doc/
 
-AI demonstration URL: http://localhost:5173/user.html
-Sign in first, then type a move or use the camera.
+Sample requests:
 
-Role	Email	Password
-User	john@john.com	123
-Administrator	admin@admin.com	111
+POST https://rajansidhu-comp4537.duckdns.org/motionfighter/api/v1/auth/login
+{"email": "john@john.com", "password": "123"}
+
+POST https://rajansidhu-comp4537.duckdns.org/motionfighter/api/v1/plans
+{"prompt": "wave hello, then pick up the block"}
+
+PATCH https://rajansidhu-comp4537.duckdns.org/motionfighter/api/v1/plans/1
+{"note": "practice wave"}
+
+Attribution: Cursor was used to help write and debug the application. The AI model is the local Hugging Face checkpoint google/videoprism-lvt-base-f16r288, run through the official videoprism package. The model only labels a clip or sentence. The server decides the winner, the saved plan, and the motor direction.

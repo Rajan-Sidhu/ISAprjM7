@@ -16,6 +16,8 @@
         <button id="logout" type="button">Log out</button>
       </div>
     </header>
+    <p id="loading" hidden></p>
+    <p id="allowance" class="alert" hidden></p>
     <main>
       <p class="alert" id="admin-error" role="alert"></p>
       <section id="dashboard" hidden>
@@ -25,10 +27,10 @@
           <div class="stat"><span>API calls</span><b id="total-requests">0</b></div>
         </div>
         <section class="panel">
-          <h2>Users</h2>
+          <h2>User API consumption</h2>
           <table>
             <thead>
-              <tr><th>Email</th><th>Role</th><th>Plans</th><th>API calls</th><th>Joined</th></tr>
+              <tr><th>User</th><th>Email</th><th>Total Requests</th></tr>
             </thead>
             <tbody id="user-rows"></tbody>
           </table>
@@ -36,7 +38,7 @@
         <section class="panel">
           <h2>Calls by endpoint</h2>
           <table>
-            <thead><tr><th>Method</th><th>Endpoint</th><th>Count</th></tr></thead>
+            <thead><tr><th>Method</th><th>Endpoint</th><th>Total Requests</th></tr></thead>
             <tbody id="endpoint-rows"></tbody>
           </table>
         </section>
@@ -50,6 +52,7 @@
       </section>
     </main>
   </div>
+  <script src="js/messages.js"></script>
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
   <script src="js/admin.js"></script>

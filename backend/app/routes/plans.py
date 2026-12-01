@@ -22,6 +22,7 @@ def plan_payload(row):
         "frames": body.get("frames", []),
         "servos": body.get("servos", []),
         "model": body.get("model", {}),
+        "note": body.get("note", ""),
     }
 
 
@@ -74,6 +75,25 @@ def mimic_plan():
     db.session.add(row)
     db.session.commit()
     return jsonify(plan=plan_payload(row)), 201
+
+
+@plans_bp.patch("/plans/<int:plan_id>")
+@login_required
+def update_plan(plan_id):
+    row = db.session.get(MotionPlan, plan_id)
+    if row is None or (row.user_id != g.user.id and g.user.role != "admin"):
+        return jsonify(error="Plan not found"), 404
+    data = request.get_json(silent=True) or {}
+    note = str(data.get("note") or "").strip()
+    if not note:
+        return jsonify(error="Enter a note"), 400
+    if len(note) > 200:
+        return jsonify(error="Keep the note under 200 characters"), 400
+    body = json.loads(row.plan_json)
+    body["note"] = note
+    row.plan_json = json.dumps(body)
+    db.session.commit()
+    return jsonify(plan=plan_payload(row))
 
 
 @plans_bp.get("/plans")

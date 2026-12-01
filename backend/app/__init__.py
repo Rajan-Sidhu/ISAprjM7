@@ -9,6 +9,7 @@ from .ai.planner import load_model, model_status
 from .config import Config
 from .database import db
 from .models import ApiUsage
+from .usage import allowance_payload, is_counted
 from .seed import seed_demo_users
 
 
@@ -43,17 +44,25 @@ def create_app(testing=False):
         app,
         resources={r"/api/*": {"origins": app.config["CLIENT_ORIGINS"]}},
         supports_credentials=True,
+        expose_headers=["X-Api-Calls-Used", "X-Free-Allowance-Exhausted"],
     )
 
     from .routes.admin import admin_bp
     from .routes.auth import auth_bp
     from .routes.health import health_bp
+    from .routes.games import games_bp
     from .routes.plans import plans_bp
 
-    app.register_blueprint(auth_bp, url_prefix="/api/auth")
-    app.register_blueprint(plans_bp, url_prefix="/api")
-    app.register_blueprint(admin_bp, url_prefix="/api/admin")
-    app.register_blueprint(health_bp, url_prefix="/api")
+    app.register_blueprint(auth_bp, url_prefix="/api/v1/auth")
+    app.register_blueprint(plans_bp, url_prefix="/api/v1")
+    app.register_blueprint(games_bp, url_prefix="/api/v1/games")
+    app.register_blueprint(admin_bp, url_prefix="/api/v1/admin")
+    app.register_blueprint(health_bp, url_prefix="/api/v1")
+    from .routes.auth import me as profile
+    from .routes.docs import docs_bp
+
+    app.add_url_rule("/api/v1/users/me", view_func=profile)
+    app.register_blueprint(docs_bp)
 
     @app.errorhandler(HTTPException)
     def json_error(error):
@@ -62,17 +71,24 @@ def create_app(testing=False):
     @app.after_request
     def record_usage(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
-        if request.path.startswith("/api/") and request.method != "OPTIONS":
+        if request.path.startswith("/api/v1/") and request.method != "OPTIONS":
             try:
+                user_id = getattr(g, "user_id", None)
                 db.session.add(
                     ApiUsage(
-                        user_id=getattr(g, "user_id", None),
+                        user_id=user_id,
                         endpoint=request.path,
                         method=request.method,
                         status_code=response.status_code,
                     )
                 )
                 db.session.commit()
+                if user_id is not None:
+                    info = allowance_payload(user_id)
+                    response.headers["X-Api-Calls-Used"] = str(info["usage_count"])
+                    response.headers["X-Free-Allowance-Exhausted"] = (
+                        "true" if info["free_allowance_exceeded"] else "false"
+                    )
             except Exception:
                 db.session.rollback()
         return response
@@ -88,7 +104,7 @@ def create_app(testing=False):
                 app.config["MODEL_LOAD_ERROR"] = str(exc)
                 app.logger.exception("Local model failed to load")
 
-    @app.get("/api/model")
+    @app.get("/api/v1/model")
     def model_info():
         status = model_status(app.config["MODEL_CACHE"])
         status["load_error"] = app.config.get("MODEL_LOAD_ERROR")

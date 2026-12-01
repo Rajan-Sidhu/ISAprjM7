@@ -177,6 +177,25 @@ PRIMITIVES = [
 ]
 
 
+RPS_SIGNS = [
+    {
+        "id": "rock",
+        "title": "Rock",
+        "description": "a close-up of a closed fist facing the camera, the rock hand sign",
+    },
+    {
+        "id": "paper",
+        "title": "Paper",
+        "description": "a close-up of an open flat palm facing the camera, the paper hand sign",
+    },
+    {
+        "id": "scissors",
+        "title": "Scissors",
+        "description": "a close-up of two fingers in a V shape facing the camera, the scissors hand sign",
+    },
+]
+
+
 # Webcam actions. Kept separate from the typed catalog so a punch is not
 # matched against "wave" or "pick up".
 FIGHT_ACTIONS = [

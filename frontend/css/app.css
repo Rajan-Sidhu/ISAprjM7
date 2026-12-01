@@ -91,14 +91,123 @@ textarea { min-height: 80px; resize: vertical; }
 
 .accounts div { display: flex; justify-content: space-between; gap: 12px; padding-top: 6px; }
 
+.scoreline { display: flex; justify-content: space-between; font-weight: 600; }
+
+.cam-wrap {
+  position: relative;
+  width: min(320px, 100%);
+  margin: 12px auto;
+}
+
 .camera {
   width: 100%;
-  margin-top: 8px;
-  border-radius: 8px;
+  display: block;
+  border-radius: 18px;
   background: #111;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 3 / 4;
   object-fit: cover;
   transform: scaleX(-1);
+}
+
+.snap-ring {
+  position: absolute;
+  inset: -8px;
+  width: calc(100% + 16px);
+  height: calc(100% + 16px);
+  pointer-events: none;
+}
+
+.snap-track,
+#snap-progress {
+  fill: none;
+  stroke-width: 3;
+}
+
+.snap-track { stroke: rgba(255, 255, 255, 0.45); }
+
+#snap-progress {
+  stroke: #c2410c;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+
+.arena {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 110px;
+  margin-top: 8px;
+}
+
+.head {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #d6d3d1;
+  border: 2px solid #1c1917;
+}
+
+.motor {
+  width: 10px;
+  height: 78px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  background: #1c1917;
+  transform-origin: bottom center;
+}
+
+.arena.nudge-right .motor { animation: nudge-right 0.7s ease-in-out; }
+.arena.nudge-left .motor { animation: nudge-left 0.7s ease-in-out; }
+.arena.knock-right .motor { animation: hit-right 0.8s ease-in forwards; }
+.arena.knock-left .motor { animation: hit-left 0.8s ease-in forwards; }
+.arena.knock-right .head-opp { animation: bonk-right 0.8s ease-in forwards; }
+.arena.knock-left .head-you { animation: bonk-left 0.8s ease-in forwards; }
+
+@keyframes nudge-right {
+  0% { transform: rotate(0deg); }
+  50% { transform: rotate(14deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes nudge-left {
+  0% { transform: rotate(0deg); }
+  50% { transform: rotate(-14deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes hit-right {
+  0% { transform: rotate(0deg); }
+  65% { transform: rotate(62deg); }
+  100% { transform: rotate(8deg); }
+}
+
+@keyframes hit-left {
+  0% { transform: rotate(0deg); }
+  65% { transform: rotate(-62deg); }
+  100% { transform: rotate(-8deg); }
+}
+
+@keyframes bonk-right {
+  65% { transform: translateX(14px) rotate(18deg); }
+  100% { transform: translateX(6px) rotate(8deg); }
+}
+
+@keyframes bonk-left {
+  65% { transform: translateX(-14px) rotate(-18deg); }
+  100% { transform: translateX(-6px) rotate(-8deg); }
+}
+
+.timer-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  margin: 0;
+  text-align: center;
+  color: white;
+  font-weight: 700;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
 }
 
 .camera-actions, .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }

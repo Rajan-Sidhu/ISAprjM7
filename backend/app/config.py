@@ -22,7 +22,7 @@ class Config:
     CLIENT_ORIGINS = _origins(
         os.getenv(
             "CLIENT_ORIGINS",
-            "http://localhost:5173,http://127.0.0.1:5173",
+            "http://localhost:5173,http://127.0.0.1:5173,https://rajansidhu-comp4537.duckdns.org:8443",
         )
     )
     JWT_COOKIE_NAME = "access_token"

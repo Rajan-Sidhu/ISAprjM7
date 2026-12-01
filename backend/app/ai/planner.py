@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 from ..config import Config
-from .primitives import FIGHT_ACTIONS, PRIMITIVES, home_frame
+from .primitives import FIGHT_ACTIONS, PRIMITIVES, RPS_SIGNS, home_frame
 
 MODEL_NAME = Config.MODEL_NAME
 HUGGINGFACE_URL = "https://huggingface.co/google/videoprism-lvt-base-f16r288"
@@ -21,6 +21,7 @@ _embed_fn = None
 _video_fn = None
 _primitive_vectors = None
 _fight_vectors = None
+_sign_vectors = None
 CLIP_FRAMES = 8
 CLIP_SIZE = 288
 
@@ -235,10 +236,44 @@ def mimic_motion(clip, video_embedder=None, text_embedder=None):
     }
 
 
+def sign_vectors(embedder):
+    global _sign_vectors
+    if _sign_vectors is None:
+        _sign_vectors = embedder([item["description"] for item in RPS_SIGNS])
+    return _sign_vectors
+
+
+def classify_sign(clip, video_embedder=None, text_embedder=None):
+    """Read a rock, paper, or scissors hand from a webcam clip."""
+    text_embedder = text_embedder or embed_texts
+    video_embedder = video_embedder or embed_video
+    if text_embedder is embed_texts:
+        vectors = sign_vectors(text_embedder)
+    else:
+        vectors = text_embedder([item["description"] for item in RPS_SIGNS])
+    query = np.asarray(video_embedder(clip), dtype=np.float32)
+    scored = sorted(
+        ((cosine(query, vector), sign) for sign, vector in zip(RPS_SIGNS, vectors)),
+        key=lambda item: item[0],
+        reverse=True,
+    )
+    best_score, best = scored[0]
+    return {
+        "id": best["id"],
+        "title": best["title"],
+        "score": round(best_score, 4),
+        "alternatives": [
+            {"id": sign["id"], "title": sign["title"], "score": round(score, 4)}
+            for score, sign in scored[1:]
+        ],
+    }
+
+
 def clear_model_cache():
-    global _primitive_vectors, _fight_vectors, _model, _tokenizer, _embed_fn, _video_fn
+    global _primitive_vectors, _fight_vectors, _sign_vectors, _model, _tokenizer, _embed_fn, _video_fn
     _primitive_vectors = None
     _fight_vectors = None
+    _sign_vectors = None
     _model = None
     _tokenizer = None
     _embed_fn = None

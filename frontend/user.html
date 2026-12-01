@@ -16,6 +16,8 @@
         <button id="logout" type="button">Log out</button>
       </div>
     </header>
+    <p id="loading" hidden></p>
+    <p id="allowance" class="alert" hidden></p>
     <main>
       <section class="panel">
         <h2>Type a move</h2>
@@ -29,12 +31,27 @@
         <p class="alert" id="plan-error" role="alert"></p>
       </section>
       <section class="panel">
-        <h2>Or use the camera</h2>
-        <p class="fine">Punch, block, or dodge. One second of video picks the move.</p>
-        <video id="camera" class="camera" autoplay muted playsinline hidden></video>
+        <h2>Rock, paper, scissors</h2>
+        <p class="fine">Win 2 rounds in a row. The camera records by itself when the ring starts.</p>
+        <p id="game-status">Find an opponent to start.</p>
+        <p class="scoreline"><span id="you-score">You 0</span><span id="opp-score">Opponent 0</span></p>
+        <div class="cam-wrap">
+          <video id="camera" class="camera" autoplay muted playsinline hidden></video>
+          <svg class="snap-ring" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="snap-track" cx="50" cy="50" r="46"></circle>
+            <circle id="snap-progress" cx="50" cy="50" r="46"></circle>
+          </svg>
+          <p id="timer-label" class="timer-label"></p>
+        </div>
+        <div class="arena" id="arena">
+          <div class="head head-you" title="You"></div>
+          <div class="motor" id="motor"></div>
+          <div class="head head-opp" title="Opponent"></div>
+        </div>
+        <p id="game-result"></p>
         <div class="camera-actions">
-          <button id="camera-start" type="button">Turn camera on</button>
-          <button class="primary" id="camera-read" type="button" disabled>Read my move</button>
+          <button class="primary" id="find-game" type="button">Find a game</button>
+          <button id="leave-game" type="button" hidden>Leave</button>
         </div>
         <p class="alert" id="camera-error" role="alert"></p>
       </section>
@@ -72,8 +89,10 @@
       </section>
     </main>
   </div>
+  <script src="js/messages.js"></script>
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
   <script src="js/user.js"></script>
+  <script src="js/game.js"></script>
 </body>
 </html>

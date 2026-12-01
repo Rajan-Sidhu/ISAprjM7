@@ -140,7 +140,10 @@ function showPlan(plan) {
 function renderSaved(plans) {
   saved.innerHTML = "";
   if (!plans.length) {
-    saved.innerHTML = '<p class="empty">None yet.</p>';
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = messages.noneYet;
+    saved.appendChild(empty);
     return;
   }
   for (const plan of plans) {
@@ -158,18 +161,32 @@ function renderSaved(plans) {
     const remove = document.createElement("button");
     remove.className = "danger";
     remove.type = "button";
-    remove.textContent = "Delete";
-    remove.addEventListener("click", async () => {
-      await api(`/api/plans/${plan.id}`, { method: "DELETE" });
+    remove.textContent = messages.delete;
+    const rename = document.createElement("button");
+    rename.type = "button";
+    rename.textContent = messages.rename;
+    rename.addEventListener("click", async () => {
+      const note = window.prompt(messages.notePrompt, plan.note || "");
+      if (!note || !note.trim()) {
+        return;
+      }
+      await api(`/api/v1/plans/${plan.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ note: note.trim() }),
+      });
       await refreshPlans();
     });
-    row.append(open, remove);
+    remove.addEventListener("click", async () => {
+      await api(`/api/v1/plans/${plan.id}`, { method: "DELETE" });
+      await refreshPlans();
+    });
+    row.append(open, rename, remove);
     saved.appendChild(row);
   }
 }
 
 async function refreshPlans() {
-  const data = await api("/api/plans");
+  const data = await api("/api/v1/plans");
   renderSaved(data.plans);
 }
 
@@ -192,12 +209,12 @@ document.querySelector("#plan-form").addEventListener("submit", async (event) =>
   button.disabled = true;
   try {
     const prompt = new FormData(event.target).get("prompt");
-    const result = await api("/api/plans", {
+    const result = await api("/api/v1/plans", {
       method: "POST",
       body: JSON.stringify({ prompt }),
     });
     showPlan(result.plan);
-    const me = await api("/api/auth/me");
+    const me = await api("/api/v1/users/me");
     renderUsage(me.user);
     await refreshPlans();
   } catch (error) {
@@ -209,76 +226,12 @@ document.querySelector("#plan-form").addEventListener("submit", async (event) =>
 
 replay.addEventListener("click", play);
 
-const camera = document.querySelector("#camera");
-const cameraStart = document.querySelector("#camera-start");
-const cameraRead = document.querySelector("#camera-read");
-const cameraError = document.querySelector("#camera-error");
-
-cameraStart.addEventListener("click", async () => {
-  cameraError.textContent = "";
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: 640, height: 480 },
-      audio: false,
-    });
-    camera.srcObject = stream;
-    camera.hidden = false;
-    cameraRead.disabled = false;
-    cameraStart.textContent = "Camera on";
-  } catch (error) {
-    cameraError.textContent = "The browser did not allow the camera.";
-  }
-});
-
-async function captureClip() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 288;
-  canvas.height = 288;
-  const context = canvas.getContext("2d");
-  const frames = [];
-  for (let index = 0; index < 8; index += 1) {
-    const side = Math.min(camera.videoWidth, camera.videoHeight);
-    const sx = (camera.videoWidth - side) / 2;
-    const sy = (camera.videoHeight - side) / 2;
-    context.drawImage(camera, sx, sy, side, side, 0, 0, 288, 288);
-    frames.push(canvas.toDataURL("image/jpeg", 0.72));
-    await new Promise((resolve) => setTimeout(resolve, 120));
-  }
-  return frames;
-}
-
-cameraRead.addEventListener("click", async () => {
-  cameraError.textContent = "";
-  if (!camera.videoWidth) {
-    cameraError.textContent = "Wait for the camera picture, then try again.";
-    return;
-  }
-  cameraRead.disabled = true;
-  cameraRead.textContent = "Reading the clip…";
-  try {
-    const frames = await captureClip();
-    const result = await api("/api/plans/mimic", {
-      method: "POST",
-      body: JSON.stringify({ frames }),
-    });
-    showPlan(result.plan);
-    const me = await api("/api/auth/me");
-    renderUsage(me.user);
-    await refreshPlans();
-  } catch (error) {
-    cameraError.textContent = error.message;
-  } finally {
-    cameraRead.disabled = false;
-    cameraRead.textContent = "Read my move";
-  }
-});
-
 document.querySelector("#logout").addEventListener("click", async () => {
-  await api("/api/auth/logout", { method: "POST" });
+  await api("/api/v1/auth/logout", { method: "POST" });
   window.location.href = "index.html";
 });
 
-api("/api/model")
+api("/api/v1/model")
   .then((model) => {
     if (model.loaded) {
       modelNote.textContent = `Local model ${model.name}. Weights are read from backend/models.`;
@@ -286,7 +239,7 @@ api("/api/model")
   })
   .catch(() => {});
 
-api("/api/auth/me")
+api("/api/v1/users/me")
   .then(async (result) => {
     renderUsage(result.user);
     await refreshPlans();
